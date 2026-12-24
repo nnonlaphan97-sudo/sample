@@ -2756,7 +2756,7 @@ html[data-mode="dark"] .tb-joker-play-status{
 }
 </style>
 
-</head>
+<style>.level-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.level-grid button,.level-nav button{padding:9px;border-radius:10px;background:#f6e7ce;color:#214c36;border:1px solid #bca56e}.level-grid button:disabled{opacity:.4}.level-nav{display:flex;justify-content:space-between;align-items:center;margin:10px 0}.link-fast-actions{display:flex;flex-wrap:wrap;gap:5px}.link-tile{border-radius:8px}</style></head>
 
 <body>
 
@@ -10848,10 +10848,10 @@ window.ChristmasEvent = (() => {
   if(!Number.isFinite(state.hearts))state.hearts=MAX;
   state.hearts=Math.max(0,Math.min(MAX,Math.floor(state.hearts)));
   state.owned=cleanIds(state.owned);state.qualified=cleanIds(state.qualified);
-  state.claimed=Math.max(0,Math.min(state.qualified.length+Math.floor(state.qualified.length/5),Number(state.claimed)||0));
+  state.claimed=Math.max(0,Math.min(state.qualified.length+Math.floor(state.qualified.length/5)+(state.linkHearts||0),Number(state.claimed)||0));
   let tab='draw', selected=null, drawing=false, toastTimeout;
   const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}};
-  const pending=()=>Math.max(0,state.qualified.length+Math.floor(state.qualified.length/5)-state.claimed);
+  const pending=()=>Math.max(0,state.qualified.length+Math.floor(state.qualified.length/5)+(state.linkHearts||0)-state.claimed);
   function refill(now=Date.now()){
     let changed=false;
     if(state.hearts>=MAX){if(state.nextAt!==null){state.nextAt=null;changed=true}}
@@ -10929,7 +10929,7 @@ window.ChristmasEvent = (() => {
     const rect=(a,b,w,h,rad)=>{x.beginPath();x.roundRect(a,b,w,h,rad);};
     const ellipse=(xx,yy,rx,ry,a,col,opacity=1)=>{x.globalAlpha=opacity;x.fillStyle=col;x.beginPath();x.ellipse(xx,yy,rx,ry,a,0,Math.PI*2);x.fill();x.globalAlpha=1;};
     // The outer sleeve is the individual mascot's exact existing theme color.
-    x.fillStyle=accent;x.fillRect(0,0,480,640);
+    const rainbow=x.createLinearGradient(0,0,480,640);MASCOTS.forEach((m,i)=>rainbow.addColorStop(i/Math.max(1,MASCOTS.length-1),m.color));x.fillStyle=rainbow;x.fillRect(0,0,480,640);
     const paper=x.createLinearGradient(15,15,466,625);paper.addColorStop(0,'#fffaf0');paper.addColorStop(1,'#f7edda');
     x.fillStyle=paper;rect(15,15,450,610,17);x.fill();
     x.strokeStyle='#bc9f70';x.lineWidth=1.6;rect(24,24,432,592,12);x.stroke();
@@ -10958,7 +10958,7 @@ window.ChristmasEvent = (() => {
         const swing=(k%2?1:-1),distance=(k-2.4)*7.0,side=8+r()*8;
         const px=xx+Math.cos(b)*distance+Math.cos(a)*side*swing;
         const py=yy+Math.sin(b)*distance+Math.sin(a)*side*swing;
-        stamp(px,py,7.8+r()*4.2,greens[Math.floor(r()*greens.length)],a,.76+r()*.19);
+        stamp(px,py,7.8+r()*4.2,k%3===0?MASCOTS[(j*3+k)%MASCOTS.length].color:greens[Math.floor(r()*greens.length)],a,.76+r()*.19);
       }
       if(j%4===0)stamp(xx+Math.cos(a)*27,yy+Math.sin(a)*27,8.5+r()*3.5,greens[3],a,.85);
     }
@@ -11006,8 +11006,13 @@ window.ChristmasEvent = (() => {
   function cardsView(){return '<div class="xmas-sheet"><h3>'+tr('สมุดสะสมการ์ด','Card collection')+'</h3>'+progress()+'<div class="xmas-collection">'+MASCOTS.map((m,i)=>{const owned=state.owned.includes(m.id);return '<button class="xmas-mini '+(owned?'':'locked')+'" '+(owned?'onclick="ChristmasEvent.openCard(\''+m.id+'\')"':'disabled')+'><div class="xmas-mini-art" style="background-image:url('+cardArt(m.color,!owned)+')"><span class="xmas-mini-index">'+String(i+1).padStart(2,'0')+'</span>'+(owned?photo(m,'xmas-mini-photo'):'')+'</div><small>'+esc(mascotName(m))+'</small></button>'}).join('')+'</div></div><div class="xmas-sheet"><h3>'+tr('การ์ดใบพิเศษ','Special group card')+'</h3><p class="xmas-description">'+tr('การ์ดคำอวยพรจากหลานทั้ง '+total+' ตัว','A group wish from all '+total+' grandkids.')+'</p><button class="xmas-primary xmas-wide" onclick="ChristmasEvent.openCard(\'group\')" '+(state.owned.length===total?'':'disabled')+'>'+(state.owned.length===total?tr('เปิดการ์ดรวม','Open group card'):tr('ปลดล็อกเมื่อสะสมครบ','Unlock by collecting every card'))+'</button></div>'}
   // Christmas Link — original two-turn connection puzzle.
   // Each mascot occurs twice, so any successful removal preserves a reachable solution.
-  const LINK_COLS=7,LINK_ROWS=Math.ceil(total*2/LINK_COLS),LINK_HINTS=5;
-  const stageSeconds=stage=>Math.max(90,150-(stage-1)*20);
+  let LINK_COLS=4,LINK_ROWS=4; const LINK_HINTS=3;
+  const ordered=[...MASCOTS].sort((a,b)=>(Date.parse(a.birthday?.en)||Infinity)-(Date.parse(b.birthday?.en)||Infinity));
+  const levelCount=stage=>Math.min(total,4+Math.floor((stage-1)*Math.max(0,total-4)/99));
+  function dimensions(stage){LINK_COLS=stage<=10?4:stage<=30?6:8;LINK_ROWS=Math.max(4,Math.ceil(levelCount(stage)*2/LINK_COLS));}
+  state.linkCleared=Array.isArray(state.linkCleared)?state.linkCleared.filter(n=>Number.isInteger(n)&&n>=1&&n<=100):[];
+  let chapter=0;
+  const stageSeconds=stage=>Math.max(25,Math.round(levelCount(stage)*(5.8-stage*.025)+15));
   let linkFlash=null,linkFlashTimer=null,linkNotice=null;
   const pointKey=p=>p.x+','+p.y;
   function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a;}
@@ -11049,10 +11054,10 @@ window.ChristmasEvent = (() => {
     return options[0]?.points||null;
   }
   function makeLink(stage=1){
-    const all=[];for(let y=1;y<=LINK_ROWS;y++)for(let x=1;x<=LINK_COLS;x++)all.push({x,y});
-    const positions=shuffle(all).slice(0,total*2).sort((a,b)=>a.y-b.y||a.x-b.x).map((p,index)=>({...p,index,id:null,removed:false}));
+    dimensions(stage); const all=[];for(let y=1;y<=LINK_ROWS;y++)for(let x=1;x<=LINK_COLS;x++)all.push({x,y});
+    const positions=shuffle(all).slice(0,levelCount(stage)*2).sort((a,b)=>a.y-b.y||a.x-b.x).map((p,index)=>({...p,index,id:null,removed:false}));
     let remaining=[...positions],occupied=new Set(remaining.map(pointKey));
-    for(const id of shuffle(ids)){
+    for(const id of shuffle(ordered.slice(0,levelCount(stage)).map(m=>m.id))){
       let choices=null;
       // Pick a random currently connectable pair, then remove it in the construction
       // process. Playing the pairs in this order is always a legal solution.
@@ -11065,20 +11070,22 @@ window.ChristmasEvent = (() => {
       occupied.delete(pointKey(a));occupied.delete(pointKey(b));
       remaining=remaining.filter(p=>p!==a&&p!==b);
     }
-    return {tiles:positions,selected:null,hint:[],hintsUsed:0,stage,status:'ready',rewardId:null,remainingMs:stageSeconds(stage)*1000,deadline:null,score:0,combo:0,bestCombo:0,lastPairAt:0};
+    return {tiles:positions,selected:null,hint:[],hintsUsed:0,tools:{shuffle:2,time:2,magic:1,freeze:1},stage,status:'ready',rewardId:null,remainingMs:stageSeconds(stage)*1000,deadline:null,score:0,combo:0,bestCombo:0,lastPairAt:0};
   }
   function validLink(m){
-    if(!m||!Array.isArray(m.tiles)||m.tiles.length!==total*2||!['ready','playing','paused','lost','won'].includes(m.status)||!Number.isInteger(m.stage)||m.stage<1||!Number.isFinite(m.remainingMs)||!Number.isFinite(m.score)||!Number.isFinite(m.combo)||!Number.isFinite(m.bestCombo))return false;
+    if(!m||!Array.isArray(m.tiles)||m.tiles.length!==levelCount(m.stage)*2||!['ready','playing','paused','lost','won'].includes(m.status)||!Number.isInteger(m.stage)||m.stage<1||m.stage>100||!Number.isFinite(m.remainingMs)||!Number.isFinite(m.score)||!Number.isFinite(m.combo)||!Number.isFinite(m.bestCombo))return false;
     if(new Set(m.tiles.map(pointKey)).size!==m.tiles.length)return false;
     if(!m.tiles.every((t,i)=>t.index===i&&Number.isInteger(t.x)&&Number.isInteger(t.y)&&t.x>=1&&t.x<=LINK_COLS&&t.y>=1&&t.y<=LINK_ROWS&&typeof t.removed==='boolean'))return false;
-    if(ids.some(id=>m.tiles.filter(t=>t.id===id).length!==2||m.tiles.filter(t=>t.id===id&&t.removed).length===1))return false;
+    if([...new Set(m.tiles.map(t=>t.id))].some(id=>m.tiles.filter(t=>t.id===id).length!==2||m.tiles.filter(t=>t.id===id&&t.removed).length===1))return false;
     if((m.status==='won')!==m.tiles.every(t=>t.removed))return false;
     if(!Array.isArray(m.hint))m.hint=[];
     m.hintsUsed=Math.max(0,Math.min(LINK_HINTS,Number(m.hintsUsed)||0));
     if(m.selected!==null&&!m.tiles.some(t=>t.index===m.selected&&!t.removed))m.selected=null;
     return true;
   }
-  if(!validLink(state.connect))state.connect=makeLink();
+  if(state.connect?.stage>=1&&state.connect.stage<=100)dimensions(state.connect.stage);
+  if(!validLink(state.connect))state.connect=makeLink(Math.min(100,Math.max(1,state.connect?.stage||1)));
+  state.connect.tools ||= {shuffle:2,time:2,magic:1,freeze:1}; chapter=Math.floor((state.connect.stage-1)/10);
   delete state.mahjong;
   delete state.match;
   function availableLinks(left){
@@ -11095,7 +11102,7 @@ window.ChristmasEvent = (() => {
   const streakNow=m=>m.status==='playing'&&Date.now()-m.lastPairAt>4000?0:m.combo;
   const linkPoint=(p)=>({x:p.x===0?.25:p.x===LINK_COLS+1?LINK_COLS+.75:p.x,y:p.y===0?.25:p.y===LINK_ROWS+1?LINK_ROWS+.75:p.y});
   function connectionView(){
-    const m=state.connect,left=m.tiles.filter(t=>!t.removed),pairsDone=total-left.length/2,available=availableLinks(left),selected=m.tiles.find(t=>t.index===m.selected&&!t.removed);
+    const m=state.connect,left=m.tiles.filter(t=>!t.removed),pairsDone=m.tiles.length/2-left.length/2,available=availableLinks(left),selected=m.tiles.find(t=>t.index===m.selected&&!t.removed);
     const status=m.status==='won'?tr('เชื่อมคู่หลานครบทุกตัวแล้ว!','Every grandkid matched!'):linkNotice||(selected?tr('หาคู่ของ ','Find the matching tile for ')+mascotName(get(selected.id)):tr('เชื่อมคู่รูปหลานด้วยเส้นไม่เกิน 2 มุม','Connect matching grandkids with at most two turns.'));
     const time=stageLeft(m),canPlay=m.status==='playing',combo=streakNow(m);
     const board=m.tiles.filter(t=>!t.removed||linkFlash?.ids.includes(t.index)).map(t=>{
@@ -11105,16 +11112,16 @@ window.ChristmasEvent = (() => {
     let overlay='';
     if(linkFlash){
       const d=linkFlash.path.map(linkPoint).map((p,i)=>(i?'L':'M')+p.x+' '+p.y).join(' ');
-      overlay='<svg class="link-overlay" viewBox="0 0 '+(LINK_COLS+1)+' '+(LINK_ROWS+1)+'" preserveAspectRatio="none" aria-hidden="true"><path d="'+d+'" fill="none" stroke="#fff7d0" stroke-width=".19" stroke-linecap="round" stroke-linejoin="round"/><path d="'+d+'" fill="none" stroke="#efb535" stroke-width=".10" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      overlay='<svg class="link-overlay" viewBox="0 0 '+(LINK_COLS+1)+' '+(LINK_ROWS+1)+'" preserveAspectRatio="none" aria-hidden="true"><path d="'+d+'" fill="none" stroke="#fff7d0" stroke-width=".13" stroke-linecap="round" stroke-linejoin="round"/><path d="'+d+'" fill="none" stroke="#efb535" stroke-width=".065" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     }
     let panel='';
-    if(m.status==='ready')panel='<div class="link-finish link-ready"><div class="link-stage-number">STAGE '+String(m.stage).padStart(2,'0')+'</div><strong>'+tr('พร้อมเชื่อมคู่แล้วหรือยัง?','Ready to connect?')+'</strong><span>'+tr(total+' คู่ · '+stageSeconds(m.stage)+' วินาที',total+' pairs · '+stageSeconds(m.stage)+' seconds')+'</span><p>'+tr('ต่อคอมโบให้เร็วเพื่อรับโบนัสคะแนนและเวลา','Keep a quick streak for score and time bonuses.')+'</p><button class="xmas-primary" onclick="ChristmasEvent.startLink()">'+tr('เริ่มด่าน','Start stage')+'</button></div>';
+    if(m.status==='ready')panel='<div class="link-finish link-ready"><div class="link-stage-number">STAGE '+String(m.stage).padStart(2,'0')+'</div><strong>'+tr('พร้อมเชื่อมคู่แล้วหรือยัง?','Ready to connect?')+'</strong><span>'+tr(m.tiles.length/2+' คู่ · '+stageSeconds(m.stage)+' วินาที',m.tiles.length/2+' pairs · '+stageSeconds(m.stage)+' seconds')+'</span><p>'+tr('ต่อคอมโบให้เร็วเพื่อรับโบนัสคะแนนและเวลา','Keep a quick streak for score and time bonuses.')+'</p><button class="xmas-primary" onclick="ChristmasEvent.startLink()">'+tr('เริ่มด่าน','Start stage')+'</button></div>';
     else if(m.status==='paused')panel='<div class="link-finish link-ready"><strong>'+tr('หยุดพัก','Paused')+'</strong><span>'+tr('เวลาเหลือ ','Time left ')+timeText(time)+'</span><button class="xmas-primary" onclick="ChristmasEvent.startLink()">'+tr('เล่นต่อ','Resume')+'</button><button class="xmas-secondary" onclick="ChristmasEvent.newLink()">'+tr('เริ่มด่านใหม่','Restart stage')+'</button></div>';
-    else if(m.status==='lost')panel='<div class="link-finish"><strong>'+tr('หมดเวลาแล้ว','Time is up')+'</strong><span>'+tr('จับคู่ได้ ','Matched ')+pairsDone+' / '+total+'</span><p>'+tr('คะแนน ','Score ')+m.score.toLocaleString('en-US')+'</p><button class="xmas-primary" onclick="ChristmasEvent.newLink()">'+tr('ลองอีกครั้ง','Try again')+'</button></div>';
-    else if(m.status==='won'&&!linkFlash)panel='<div class="link-finish"><div class="link-stage-number">STAGE '+String(m.stage).padStart(2,'0')+' COMPLETE</div><strong>'+tr('ผ่านด่านแล้ว!','Stage clear!')+'</strong><span>'+m.score.toLocaleString('en-US')+' '+tr('คะแนน','points')+'</span><p>'+tr('คอมโบสูงสุด ','Best combo ')+m.bestCombo+(m.rewardId?' · '+tr('รับการ์ดใหม่ 1 ใบ','New wish card'):'')+'</p>'+(m.rewardId?'<button class="xmas-secondary" onclick="ChristmasEvent.openCard(\''+m.rewardId+'\')">'+tr('เปิดการ์ดรางวัล','View reward card')+'</button>':'')+'<button class="xmas-primary" onclick="ChristmasEvent.newLink(true)">'+tr('ด่านถัดไป','Next stage')+'</button></div>';
-    return '<div class="xmas-sheet link-sheet"><div class="link-header-row"><div class="link-stage-pill">STAGE '+String(m.stage).padStart(2,'0')+'</div><span>'+tr('คู่เหลือ','Pairs left')+' <b>'+left.length/2+'</b></span><span>'+tr('เชื่อมได้','Available')+' <b>'+available.length+'</b></span></div><div class="link-stats link-fast-stats"><div><span>'+tr('เวลาเหลือ','Time left')+'</span><b id="linkTime">'+timeText(time)+'</b></div><div><span>'+tr('คะแนน','Score')+'</span><b>'+m.score.toLocaleString('en-US')+'</b></div><div><span>'+tr('คอมโบ','Combo')+'</span><b id="linkCombo">'+combo+'<small> x</small></b></div></div><div class="xmas-bar link-progress link-countdown"><i id="linkTimeBar" style="width:'+Math.min(100,time/(stageSeconds(m.stage)*1000)*100)+'%"></i></div><div class="link-streak"><div id="linkStreakBar" style="width:'+Math.max(0,Math.min(100,combo?100*(1-(Date.now()-m.lastPairAt)/4000):0))+'%"></div></div><p class="link-status" role="status">'+esc(status)+'</p><div class="link-board" style="--cols:'+(LINK_COLS+1)+';--rows:'+(LINK_ROWS+1)+'" aria-label="'+tr('กระดานเชื่อมไพ่','Connection puzzle board')+'">'+board+overlay+panel+'</div>'+(canPlay?'<div class="link-actions link-fast-actions"><button class="xmas-primary" onclick="ChristmasEvent.hintLink()" '+(m.hintsUsed>=LINK_HINTS||!available.length||linkFlash?'disabled':'')+'>'+tr('ใบ้คู่','Hint')+' ('+(LINK_HINTS-m.hintsUsed)+')</button><button class="xmas-secondary" onclick="ChristmasEvent.pauseLink()">'+tr('พักเกม','Pause')+'</button></div>':'')+'</div><div class="xmas-sheet link-help"><h3>'+tr('วิธีเล่น','How to play')+'</h3><p class="xmas-description">'+tr('เลือกหลานรูปเดียวกัน 2 ใบ เส้นเชื่อมต้องผ่านช่องว่างหรืออ้อมขอบกระดานโดยหักมุมได้ไม่เกิน 2 ครั้ง','Connect matching grandkids through empty spaces or around the board with at most two right-angle turns.')+'</p><p class="xmas-description">'+tr('จับคู่ต่อเนื่องภายใน 4 วินาทีเพื่อทำคอมโบ ทุก 5 คอมโบได้เวลาเพิ่ม 3 วินาที จับคู่หมดก่อนหมดเวลารับการ์ดใหม่ 1 ใบ','Match within 4 seconds to build combos. Every fifth combo adds 3 seconds. Clear the board before time runs out to earn one new card.')+'</p></div>';
+    else if(m.status==='lost')panel='<div class="link-finish"><strong>'+tr('หมดเวลาแล้ว','Time is up')+'</strong><span>'+tr('จับคู่ได้ ','Matched ')+pairsDone+' / '+m.tiles.length/2+'</span><p>'+tr('คะแนน ','Score ')+m.score.toLocaleString('en-US')+'</p><button class="xmas-primary" onclick="ChristmasEvent.newLink()">'+tr('ลองอีกครั้ง','Try again')+'</button></div>';
+    else if(m.status==='won'&&!linkFlash)panel='<div class="link-finish"><div class="link-stage-number">STAGE '+String(m.stage).padStart(2,'0')+' COMPLETE</div><strong>'+tr('ผ่านด่านแล้ว!','Stage clear!')+'</strong><span>'+m.score.toLocaleString('en-US')+' '+tr('คะแนน','points')+'</span><p>'+tr('คอมโบสูงสุด ','Best combo ')+m.bestCombo+(m.rewardId?' · '+tr('รับการ์ดใหม่ 1 ใบ','New wish card'):'')+'</p>'+(m.rewardId?'<button class="xmas-secondary" onclick="ChristmasEvent.openCard(\''+m.rewardId+'\')">'+tr('เปิดการ์ดรางวัล','View reward card')+'</button>':'')+(m.stage<100?'<button class="xmas-primary" onclick="ChristmasEvent.newLink(true)">'+tr('ด่านถัดไป','Next stage')+'</button>':'<strong>🎉 100 / 100 COMPLETE!</strong>')+'</div>';
+    return '<div class="xmas-sheet link-sheet"><div class="link-header-row"><div class="link-stage-pill">STAGE '+String(m.stage).padStart(2,'0')+'</div><span>'+tr('คู่เหลือ','Pairs left')+' <b>'+left.length/2+'</b></span><span>'+tr('เชื่อมได้','Available')+' <b>'+available.length+'</b></span></div><div class="link-stats link-fast-stats"><div><span>'+tr('เวลาเหลือ','Time left')+'</span><b id="linkTime">'+timeText(time)+'</b></div><div><span>'+tr('คะแนน','Score')+'</span><b>'+m.score.toLocaleString('en-US')+'</b></div><div><span>'+tr('คอมโบ','Combo')+'</span><b id="linkCombo">'+combo+'<small> x</small></b></div></div><div class="xmas-bar link-progress link-countdown"><i id="linkTimeBar" style="width:'+Math.min(100,time/(stageSeconds(m.stage)*1000)*100)+'%"></i></div><div class="link-streak"><div id="linkStreakBar" style="width:'+Math.max(0,Math.min(100,combo?100*(1-(Date.now()-m.lastPairAt)/4000):0))+'%"></div></div><p class="link-status" role="status">'+esc(status)+'</p><div class="link-board" style="--cols:'+(LINK_COLS+1)+';--rows:'+(LINK_ROWS+1)+'" aria-label="'+tr('กระดานเชื่อมไพ่','Connection puzzle board')+'">'+board+overlay+panel+'</div>'+(canPlay?'<div class="link-actions link-fast-actions"><button class="xmas-primary" onclick="ChristmasEvent.hintLink()" '+(m.hintsUsed>=LINK_HINTS||!available.length||linkFlash?'disabled':'')+'>'+tr('ใบ้คู่','Hint')+' ('+(LINK_HINTS-m.hintsUsed)+')</button>'+toolButtons(m)+'<button class="xmas-secondary" onclick="ChristmasEvent.pauseLink()">'+tr('พักเกม','Pause')+'</button></div>':'')+'</div><div class="xmas-sheet link-help"><h3>'+tr('วิธีเล่น','How to play')+'</h3><p class="xmas-description">'+tr('เลือกหลานรูปเดียวกัน 2 ใบ เส้นเชื่อมต้องผ่านช่องว่างหรืออ้อมขอบกระดานโดยหักมุมได้ไม่เกิน 2 ครั้ง','Connect matching grandkids through empty spaces or around the board with at most two right-angle turns.')+'</p><p class="xmas-description">'+tr('จับคู่ต่อเนื่องภายใน 4 วินาทีเพื่อทำคอมโบ ทุก 5 คอมโบได้เวลาเพิ่ม 3 วินาที จับคู่หมดก่อนหมดเวลารับการ์ดใหม่ 1 ใบ','Match within 4 seconds to build combos. Every fifth combo adds 3 seconds. Clear the board before time runs out to earn one new card.')+'</p></div>';
   }
-  function renderLink(){const el=byId('xmasLinkContent');if(!el)return;byId('xmasLinkTitle').textContent='TANTAN';byId('xmasLinkSubtitle').textContent=tr('Christmas Link · เกมเชื่อมคู่จับเวลา','Christmas Link · Timed matching');el.innerHTML=connectionView();}
+  function renderLink(){const el=byId('xmasLinkContent');if(!el)return;byId('xmasLinkTitle').textContent='TANTAN';byId('xmasLinkSubtitle').textContent=tr('Christmas Link · เกมเชื่อมคู่จับเวลา','Christmas Link · Timed matching');el.innerHTML=levelMenu()+connectionView();}
   function openLink(){if(currentPage==='christmasLink')renderLink();else showPage('christmasLink');}
   function clearLinkFlash(){clearTimeout(linkFlashTimer);linkFlash=null;}
   function startLink(){
@@ -11153,10 +11160,10 @@ window.ChristmasEvent = (() => {
     first.removed=tile.removed=true;m.selected=null;linkFlash={ids:[first.index,tile.index],path};
     let reward=null;
     if(m.tiles.every(t=>t.removed)){
-      m.remainingMs=stageLeft(m);m.score+=Math.ceil(m.remainingMs/1000)*10;m.deadline=null;m.status='won';reward=award();m.rewardId=reward;
+      m.remainingMs=stageLeft(m);m.score+=Math.ceil(m.remainingMs/1000)*10;m.deadline=null;m.status='won';if(!state.linkCleared.includes(m.stage)){state.linkCleared.push(m.stage);state.linkHearts=(state.linkHearts||0)+1+(m.stage%5===0?2:0)+(m.stage===25?5:0)+(m.stage===50||m.stage===100?10:0);m.rewardId=null;} 
     }
     persist();renderLink();
-    linkFlashTimer=setTimeout(()=>{linkFlash=null;if(currentPage==='christmasLink'){renderLink();if(reward)openCard(reward);}},240);
+    linkFlashTimer=setTimeout(()=>{linkFlash=null;if(m.status==='playing'&&!availableLinks(m.tiles.filter(t=>!t.removed)).length)reshuffle(m);if(currentPage==='christmasLink'){renderLink();if(reward)openCard(reward);}},240);
   }
   function hintLink(){
     tickLink();const m=state.connect;if(m.status!=='playing'||m.hintsUsed>=LINK_HINTS||linkFlash)return;
@@ -11167,8 +11174,15 @@ window.ChristmasEvent = (() => {
   function newLink(next=false){
     const m=state.connect;if(linkFlash)return;
     if(['playing','paused'].includes(m.status)&&m.tiles.some(t=>t.removed)&&!confirm(tr('เริ่มด่านนี้ใหม่หรือไม่?','Restart this stage?')))return;
-    clearLinkFlash();linkNotice=null;state.connect=makeLink(m.stage+(next&&m.status==='won'?1:0));persist();renderLink();
+    clearLinkFlash();linkNotice=null;state.connect=makeLink(Math.min(100,m.stage+(next&&m.status==='won'?1:0)));persist();renderLink();
   }
+
+  function levelMenu(){const unlocked=Math.min(100,Math.max(state.connect.stage,1,...state.linkCleared.map(n=>n+1)));return '<details class="xmas-sheet"><summary>🎄 LEVEL '+state.connect.stage+' / 100 · '+state.linkCleared.length+' ✓</summary><div class="level-nav"><button onclick="ChristmasEvent.chapter(-1)">‹</button><b>CHAPTER '+(chapter+1)+'</b><button onclick="ChristmasEvent.chapter(1)">›</button></div><div class="level-grid">'+Array.from({length:10},(_,i)=>chapter*10+i+1).map(n=>'<button '+(n>unlocked?'disabled':'')+' onclick="ChristmasEvent.chooseLevel('+n+')">'+n+(state.linkCleared.includes(n)?' ★':n>unlocked?' 🔒':'')+'</button>').join('')+'</div></details>';}
+  function changeChapter(d){chapter=Math.max(0,Math.min(9,chapter+d));renderLink();byId('xmasLinkContent').querySelector('details').open=true;}
+  function chooseLevel(n){if(n>Math.min(100,Math.max(state.connect.stage,1,...state.linkCleared.map(v=>v+1))))return;if(state.connect.status==='playing'&&!confirm('เปลี่ยนด่านหรือไม่?'))return;clearLinkFlash();state.connect=makeLink(n);persist();renderLink();}
+  function reshuffle(m){const left=m.tiles.filter(t=>!t.removed), pool=shuffle([...new Set(left.map(t=>t.id))]);let remaining=[...left],occupied=new Set(remaining.map(pointKey));for(const id of pool){let pair;for(const a of remaining){const b=remaining.find(b=>b!==a&&findLink(a,b,occupied));if(b){pair=[a,b];break;}}if(!pair)return;for(const t of pair){t.id=id;occupied.delete(pointKey(t));}remaining=remaining.filter(t=>!pair.includes(t));}m.selected=null;m.hint=[];persist();}
+  function toolButtons(m){return [['shuffle','🔀'],['time','⏰ +15'],['magic','🪄'],['freeze','❄️']].map(([k,label])=>'<button class="xmas-secondary" '+(!m.tools[k]?'disabled':'')+' onclick="ChristmasEvent.useTool(\''+k+'\')">'+label+' ('+m.tools[k]+')</button>').join('');}
+  function useTool(k){tickLink();const m=state.connect;if(m.status!=='playing'||linkFlash||!m.tools[k])return;m.tools[k]--;if(k==='shuffle')reshuffle(m);if(k==='time'||k==='freeze')m.deadline+=(k==='time'?15000:10000);if(k==='magic'){const pair=availableLinks(m.tiles.filter(t=>!t.removed))[0];if(pair){m.selected=pair.a.index;pickLink(pair.b.index);return;}}persist();renderLink();}
 
   function render(){const el=byId('xmasContent');if(!el)return;
     byId('xmasTitle').textContent=tr('คริสต์มาสกับหลาน ๆ','Christmas with grandkids');
@@ -11215,7 +11229,7 @@ window.ChristmasEvent = (() => {
   refill();if(state.connect.status==='playing')pauseLink();persist();
   byId('xmasCardDialog').addEventListener('close',()=>{selected=null});
   byId('xmasBannerArt').src=cardArt('#9fbfa8',true);refreshLanguage();timer();setInterval(timer,1000);setInterval(tickLink,200);document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseLink();});
-  return {open,openLink,onPage,setTab,refreshLanguage,onSoloMove,renderGameProgress,draw,claim,openCard,flip,closeCard,pickLink,hintLink,newLink,startLink,pauseLink};
+  return {open,openLink,onPage,setTab,refreshLanguage,onSoloMove,renderGameProgress,draw,claim,openCard,flip,closeCard,pickLink,hintLink,newLink,startLink,pauseLink,chapter:changeChapter,chooseLevel,useTool};
 })();
 
 </script>
